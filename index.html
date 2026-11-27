@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penerimaan Bahan Baku - SPPG Sukaraja 1 (BGN)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .font-heading {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Styling khusus dokumen resmi A4 agar persis seperti contoh */
+        .official-paper {
+            background: #ffffff;
+            width: 100%;
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 14mm 16mm;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            color: #000000;
+            font-family: 'Plus Jakarta Sans', 'Inter', Arial, sans-serif;
+            box-sizing: border-box;
+        }
+
+        .official-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        .official-table th,
+        .official-table td {
+            border: 1.3px solid #000000;
+            padding: 5px 7px;
+            vertical-align: middle;
+        }
+        .official-table th {
+            font-weight: 800;
+            text-align: center;
+            background-color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            font-size: 11px;
+        }
+
+        /* Animasi loading scan AI */
+        @keyframes scanLine {
+            0% { top: 0%; }
+            50% { top: 96%; }
+            100% { top: 0%; }
+        }
+        .scan-overlay-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #eab308, #3b82f6, #eab308, transparent);
+            box-shadow: 0 0 12px #eab308;
+            animation: scanLine 2s infinite ease-in-out;
+        }
+
+        /* Konfigurasi Cetak / Print PDF */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm;
+            }
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                display: block !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+            .official-paper {
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                min-height: auto !important;
+            }
+            .official-table {
+                page-break-inside: auto;
+            }
+            .official-table tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            .signature-block {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Custom Modal Konfirmasi (Pengganti confirm()) -->
+    <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="p-2.5 bg-amber-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="font-heading font-bold text-lg text-slate-900">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm leading-relaxed mb-6">Apakah Anda yakin ingin melanjutkan?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Suplayer Baru -->
+    <div id="supplier-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-blue-100 text-blue-900 rounded-xl">
+                        <i data-lucide="store" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-heading font-bold text-lg text-slate-900">Kelola Daftar Suplayer</h3>
+                </div>
+                <button onclick="closeSupplierModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tambah Suplayer Baru</label>
+                <div class="flex gap-2">
+                    <input type="text" id="new-supplier-input" placeholder="Contoh: UD. BERKAH TANI" class="flex-1 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-800 uppercase">
+                    <button onclick="addNewSupplier()" class="px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Daftar Suplayer Terdaftar (<span id="supplier-count">0</span>)</label>
+                <div id="supplier-list-container" class="max-h-60 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    <!-- List rendered via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar (Sembunyi saat print) -->
+    <header class="no-print bg-[#0f294a] text-white shadow-lg sticky top-0 z-30 border-b-4 border-amber-500">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full bg-white p-1 flex items-center justify-center shadow-md shrink-0">
+                    <svg viewBox="0 0 120 120" class="w-full h-full">
+                        <circle cx="60" cy="60" r="56" fill="#17376e" stroke="#eab308" stroke-width="5"/>
+                        <circle cx="60" cy="60" r="42" fill="#ffffff"/>
+                        <path d="M60 28 L76 46 L70 78 L60 88 L50 78 L44 46 Z" fill="#d97706"/>
+                        <path d="M35 48 Q60 35 85 48 L78 66 Q60 58 42 66 Z" fill="#eab308"/>
+                        <circle cx="60" cy="54" r="10" fill="#dc2626"/>
+                        <path d="M40 82 Q60 95 80 82" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-slate-950 rounded-md">Program MBG • BGN</span>
+                        <span class="text-xs text-blue-200 hidden sm:inline">Sistem Inspeksi Bahan Baku</span>
+                    </div>
+                    <h1 class="font-heading font-extrabold text-base sm:text-lg tracking-tight text-white leading-tight">
+                        SPPG LOMBOK TENGAH PRAYA TIMUR SUKARAJA 1
+                    </h1>
+                </div>
+            </div>
+
+            <!-- Mobile Tab Switcher & Action Buttons -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Toggle View untuk Mobile/Tablet -->
+                <div class="flex lg:hidden bg-blue-950/80 p-1 rounded-xl border border-blue-800">
+                    <button id="tab-editor-btn" onclick="switchMobileTab('editor')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition">
+                        Input & Scan
+                    </button>
+                    <button id="tab-preview-btn" onclick="switchMobileTab('preview')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition">
+                        Pratinjau Cetak
+                    </button>
+                </div>
+
+                <button onclick="exportToCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5" title="Unduh file Excel/CSV">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Export Excel/CSV</span>
+                </button>
+                <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-md transition flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Cetak / Simpan PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Split Layout -->
+    <main class="max-w-[1600px] mx-auto p-3 sm:p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- PANEL KIRI: EDITOR, AI SCANNER & INPUT DATA (Sembunyi saat print) -->
+        <section id="panel-editor" class="no-print lg:col-span-6 xl:col-span-6 space-y-5">
+            
+            <!-- Card 1: AI Vision Scanner (Upload Gambar Nota / Daftar Bahan) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-r from-[#0f294a] to-[#1e40af] px-5 py-3.5 flex items-center justify-between text-white">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-1.5 bg-amber-400/20 rounded-lg text-amber-300">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-heading font-bold text-sm sm:text-base">Scan Otomatis Nota / Daftar Bahan (AI Vision)</h2>
+                            <p class="text-[11px] text-blue-200">Unggah foto nota, surat jalan, tabel, atau tulisan tangan untuk diisi otomatis</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-5">
+                    <!-- Area Drag & Drop / Upload -->
+                    <div id="drop-zone" class="relative border-2 border-dashed border-blue-300 hover:border-blue-600 bg-blue-50/50 hover:bg-blue-50 rounded-2xl p-5 text-center transition cursor-pointer group">
+                        <input type="file" id="image-upload-input" accept="image/*" class="hidden">
+                        
+                        <div id="upload-placeholder" class="space-y-2.5 py-2">
+                            <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-900 mx-auto flex items-center justify-center group-hover:scale-105 transition">
+                                <i data-lucide="camera" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800">Klik untuk pilih foto atau seret gambar ke sini</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Mendukung foto kamera HP, screenshot daftar bahan, atau nota supplier (JPG, PNG, WEBP)</p>
+                            </div>
+                            <div class="pt-1 flex justify-center gap-2">
+                                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-900 text-white text-xs font-semibold shadow-xs">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Pilih Gambar / Foto
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Preview Gambar + Status Scan AI -->
+                        <div id="image-preview-wrapper" class="hidden space-y-3">
+                            <div class="relative rounded-xl overflow-hidden border border-slate-300 bg-slate-900 max-h-64 flex items-center justify-center">
+                                <img id="uploaded-image-preview" src="" alt="Preview Nota Bahan" class="max-h-64 w-auto object-contain">
+                                <!-- Overlay Animasi Scanning -->
+                                <div id="ai-scanning-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-4">
+                                    <div class="scan-overlay-line"></div>
+                                    <div class="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+                                    <p class="font-heading font-bold text-sm text-amber-300">AI Sedang Membaca Daftar Bahan...</p>
+                                    <p class="text-xs text-slate-300 mt-1">Mengekstrak nama suplayer, jenis bahan, jumlah & satuan</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-semibold text-slate-600">Mode Hasil Scan:</label>
+                                    <select id="scan-mode-select" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-800">
+                                        <option value="append">Tambahkan ke Tabel</option>
+                                        <option value="replace">Ganti Seluruh Tabel</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="triggerFileSelect(event)" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Ganti Foto
+                                    </button>
+                                    <button type="button" id="rescan-btn" onclick="processCurrentImageWithAI(event)" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-xs transition flex items-center gap-1">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Scan Ulang AI
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Pengaturan Header Dokumen & Pejabat Penandatangan -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <div class="p-1.5 bg-blue-100 text-blue-900 rounded-lg">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                        </div>
+                        <h2 class="font-heading font-bold text-sm sm:text-base text-slate-900">Informasi Formulir & Penandatangan</h2>
+                    </div>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Unggah file logo BGN kustom jika diperlukan">
+                        <i data-lucide="image" class="w-3.5 h-3.5 text-blue-800"></i>
+                        <span>Ganti Logo Kop</span>
+                        <input type="file" id="custom-logo-input" accept="image/*" class="hidden">
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hari / Tanggal Penerimaan</label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="input-tanggal" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-800 font-medium" placeholder="Kamis, 26 November 2026">
+                            <button type="button" onclick="setTodayDate()" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold shrink-0" title="Set Tanggal Hari Ini">
+                                Hari Ini
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jam Penerimaan</label>
+                        <input type="text" id="input-jam" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-800 font-medium" placeholder="16.00 WITA">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama ASLAP (Kiri)</label>
+                        <input type="text" id="input-aslap" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-800 font-semibold uppercase" placeholder="IRMA ZAMRONI">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama KEPALA SPPG (Kanan)</label>
+                        <input type="text" id="input-kepala" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-800 font-semibold" placeholder="USWATUN NISA, S.Tr.Gz">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Tabel Editor Daftar Bahan Baku -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                    <div class="flex items-center gap-2">
+                        <div class="p-1.5 bg-amber-100 text-amber-800 rounded-lg">
+                            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-heading font-bold text-sm sm:text-base text-slate-900">Daftar Bahan Baku (<span id="item-count-badge">0</span> Item)</h2>
+                            <p class="text-[11px] text-slate-500">Edit langsung data bahan, pilih suplayer, atau centang status inspeksi</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="openSupplierModal()" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                            <i data-lucide="store" class="w-3.5 h-3.5 text-blue-800"></i> Suplayer
+                        </button>
+                        <button type="button" onclick="setAllStatus('Sesuai')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition" title="Centang Sesuai Semua">
+                            ✓ Semua Sesuai
+                        </button>
+                        <button type="button" onclick="setAllStatus('')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Kosongkan Centang (Untuk dicentang manual pakai pulpen)">
+                            Kosongkan ✓
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Datalist Suplayer untuk Autocomplete Cepat -->
+                <datalist id="suppliers-datalist"></datalist>
+                <!-- Datalist Satuan Umum -->
+                <datalist id="units-datalist">
+                    <option value="Kg">
+                    <option value="Liter">
+                    <option value="Terai">
+                    <option value="Ikat">
+                    <option value="Pcs">
+                    <option value="Karung">
+                    <option value="Dus">
+                    <option value="Bungkus">
+                    <option value="Ekor">
+                    <option value="Sisir">
+                    <option value="Buah">
+                </datalist>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-2.5 px-2.5 text-center w-9">No</th>
+                                <th class="py-2.5 px-2 min-w-[145px]">Nama Suplayer</th>
+                                <th class="py-2.5 px-2 min-w-[140px]">Jenis Bahan</th>
+                                <th class="py-2.5 px-2 w-20 text-center">Banyak</th>
+                                <th class="py-2.5 px-2 w-24">Satuan</th>
+                                <th class="py-2.5 px-2 w-24 text-center">Status</th>
+                                <th class="py-2.5 px-2 w-16 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="editor-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Baris data dirender lewat JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Footer Tombol Aksi Tabel -->
+                <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="addEmptyRow()" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition flex items-center gap-1.5">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Baris Bahan
+                    </button>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="loadSampleData()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                            Muat Contoh Data
+                        </button>
+                        <button type="button" onclick="clearAllRows()" class="px-3 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Semua
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANEL KANAN: PRATINJAU FORMULIR RESMI A4 (Tampil penuh saat print) -->
+        <section id="panel-preview" class="print-container hidden lg:block lg:col-span-6 xl:col-span-6">
+            <div class="no-print mb-3 flex items-center justify-between px-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="eye" class="w-4 h-4 text-blue-800"></i> Pratinjau Dokumen Resmi (Siap Cetak A4)
+                </span>
+                <span class="text-xs text-slate-500">Format: Badan Gizi Nasional (BGN)</span>
+            </div>
+
+            <!-- KERTAS DOKUMEN RESMI -->
+            <div class="official-paper" id="printable-document">
+                
+                <!-- KOP SURAT RESMI -->
+                <div class="flex items-center gap-3 pb-2.5 border-b-[3px] border-black">
+                    <!-- Logo BGN (Default SVG Tajam atau Custom Upload) -->
+                    <div id="doc-logo-container" class="w-[74px] h-[74px] shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 140 140" class="w-full h-full">
+                            <defs>
+                                <path id="topArc" d="M 22,70 A 48,48 0 1,1 118,70" />
+                                <path id="bottomArc" d="M 20,74 A 50,50 0 0,0 120,74" />
+                            </defs>
+                            <!-- Lingkaran Luar Emas & Biru Tua -->
+                            <circle cx="70" cy="70" r="66" fill="#0f294a" stroke="#d97706" stroke-width="3.5"/>
+                            <circle cx="70" cy="70" r="59" fill="none" stroke="#facc15" stroke-width="1.2"/>
+                            <circle cx="70" cy="70" r="41" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+                            
+                            <!-- Teks Melingkar Atas & Bawah -->
+                            <text fill="#ffffff" font-size="9.2" font-weight="800" letter-spacing="1.1" font-family="Arial, sans-serif">
+                                <textPath href="#topArc" startOffset="50%" text-anchor="middle">BADAN GIZI NASIONAL</textPath>
+                            </text>
+                            <text fill="#facc15" font-size="8.2" font-weight="800" letter-spacing="0.9" font-family="Arial, sans-serif">
+                                <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">REPUBLIK INDONESIA</textPath>
+                            </text>
+
+                            <!-- Bintang Pemisah Kiri & Kanan -->
+                            <circle cx="19" cy="70" r="2.2" fill="#facc15"/>
+                            <circle cx="121" cy="70" r="2.2" fill="#facc15"/>
+
+                            <!-- Siluet Garuda & Perisai di Tengah -->
+                            <path d="M40 58 Q55 44 70 50 Q85 44 100 58 L92 78 Q70 72 48 78 Z" fill="#d97706"/>
+                            <path d="M45 62 Q58 51 70 55 Q82 51 95 62 L88 75 Q70 70 52 75 Z" fill="#f59e0b"/>
+                            <!-- Kepala & Leher Garuda -->
+                            <path d="M66 43 Q70 36 75 43 L73 53 L67 53 Z" fill="#d97706"/>
+                            <!-- Perisai Tengah -->
+                            <path d="M61 55 L79 55 L77 73 L70 80 L63 73 Z" fill="#dc2626" stroke="#0f294a" stroke-width="1.2"/>
+                            <path d="M61 64 L79 64 L77 73 L70 80 L63 73 Z" fill="#ffffff"/>
+                            <line x1="70" y1="55" x2="70" y2="80" stroke="#0f294a" stroke-width="1.2"/>
+                            <line x1="61" y1="64" x2="79" y2="64" stroke="#0f294a" stroke-width="1.5"/>
+                            <!-- Pita & Padi Kapas Bawah -->
+                            <path d="M46 84 Q70 96 94 84" fill="none" stroke="#16a34a" stroke-width="3.5" stroke-linecap="round"/>
+                            <rect x="53" y="82" width="34" height="6" rx="2" fill="#ffffff" stroke="#0f294a" stroke-width="0.8"/>
+                        </svg>
+                    </div>
+
+                    <!-- Teks Kop Tengah -->
+                    <div class="flex-1 text-center pr-2">
+                        <div class="font-extrabold text-[15px] leading-tight tracking-tight text-black">
+                            BADAN GIZI NASIONAL (BGN)
+                        </div>
+                        <div class="font-extrabold text-[14.5px] leading-tight tracking-tight text-black mt-0.5">
+                            SATUAN PELAYANAN PEMENUHAN GIZI (SPPG)
+                        </div>
+                        <div class="font-extrabold text-[13px] leading-tight tracking-tight text-black mt-0.5">
+                            SPPG LOMBOK TENGAH PRAYA TIMUR SUKARAJA 1
+                        </div>
+                        <div class="text-[10.5px] font-medium text-black mt-1">
+                            Jl. Guru Halimah No.48 Desa Sukaraja Kec. Praya Timur Kab. Lombok Tengah
+                        </div>
+                    </div>
+                </div>
+
+                <!-- JUDUL FORMULIR -->
+                <div class="text-center mt-4 mb-4">
+                    <h2 class="inline-block font-extrabold text-[13.5px] uppercase tracking-wide border-b-[1.5px] border-black pb-0.5">
+                        FORMULIR PENERIMAAN &amp; PEMERIKSAAN BAHAN BAKU DAPUR
+                    </h2>
+                </div>
+
+                <!-- BARIS HARI/TANGGAL & JAM PENERIMAAN -->
+                <div class="flex flex-wrap items-center justify-between gap-4 text-[11.5px] mb-4 px-0.5">
+                    <div class="flex items-baseline gap-2 flex-1 min-w-[230px]">
+                        <span class="font-medium whitespace-nowrap">Hari / Tanggal</span>
+                        <span>:</span>
+                        <span id="doc-tanggal" class="flex-1 border-b border-black pb-0.5 px-1 font-medium">
+                            Kamis, 26 November 2026
+                        </span>
+                    </div>
+                    <div class="flex items-baseline gap-2 flex-1 min-w-[210px]">
+                        <span class="font-medium whitespace-nowrap">Jam Penerimaan</span>
+                        <span>:</span>
+                        <span id="doc-jam" class="flex-1 border-b border-black pb-0.5 px-1 font-medium">
+                            16.00 WITA
+                        </span>
+                    </div>
+                </div>
+
+                <!-- SUBJUDUL TABEL -->
+                <div class="font-extrabold text-[11.5px] uppercase mb-1.5 tracking-tight">
+                    TABEL INSPEKSI FISIK &amp; KUANTITAS BAHAN
+                </div>
+
+                <!-- TABEL INSPEKSI RESMI -->
+                <table class="official-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 34px;">NO.</th>
+                            <th style="width: 155px;">NAMA SUPLAYER</th>
+                            <th>JENIS BAHAN</th>
+                            <th style="width: 66px;">BANYAK</th>
+                            <th style="width: 72px;">SATUAN</th>
+                            <th style="width: 58px; text-transform: none; font-size: 11px;">Sesuai</th>
+                            <th style="width: 58px; text-transform: none; font-size: 11px;">Tidak</th>
+                        </tr>
+                    </thead>
+                    <tbody id="doc-table-body">
+                        <!-- Baris dokumen dirender otomatis lewat JS -->
+                    </tbody>
+                </table>
+
+                <!-- BLOK TANDA TANGAN -->
+                <div class="signature-block grid grid-cols-2 gap-8 mt-10 pt-2 text-center text-[11.5px]">
+                    <div>
+                        <div class="font-extrabold uppercase">ASLAP,</div>
+                        <div class="h-20"></div>
+                        <div id="doc-aslap" class="inline-block font-extrabold uppercase border-b-[1.5px] border-black px-2 pb-0.5">
+                            IRMA ZAMRONI
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-extrabold uppercase">KEPALA SPPG,</div>
+                        <div class="h-20"></div>
+                        <div id="doc-kepala" class="inline-block font-extrabold border-b-[1.5px] border-black px-2 pb-0.5">
+                            USWATUN NISA, S.Tr.Gz
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. STATE & KONSTANTA APLIKASI
+        // ==========================================
+        const STORAGE_KEY_ITEMS = 'sppg_sukaraja1_items_v1';
+        const STORAGE_KEY_META = 'sppg_sukaraja1_meta_v1';
+        const STORAGE_KEY_SUPPLIERS = 'sppg_sukaraja1_suppliers_v1';
+        const STORAGE_KEY_LOGO = 'sppg_sukaraja1_logo_v1';
+
+        const DEFAULT_SUPPLIERS = [
+            "UD.MUKTI",
+            "UD. RIZKI",
+            "UD TEKAD MAKMUR",
+            "MITRA",
+            "MUNCUL MART",
+            "UD ELSHAKA",
+            "UD BIRRU",
+            "UD BIRRU JAYA",
+            "UD MUKTI MAKMUR",
+            "SAMPAH",
+            "GILING BUMBU",
+            "UD AZKIA BERKAH",
+            "UD DEA ANJANI",
+            "UD UMAIKA BERKAH",
+            "UD CAHYA",
+            "UD. KARTINI",
+            "PDAM",
+            "UD.JAYA RIZKI"
+        ];
+
+        const SAMPLE_ITEMS = [
+            { id: 1, suplayer: "UD.JAYA RIZKI", bahan: "Beras Premium Bersih", banyak: "174", satuan: "Kg", status: "" },
+            { id: 2, suplayer: "UD UMAIKA BERKAH", bahan: "Telur", banyak: "71", satuan: "Terai", status: "" },
+            { id: 3, suplayer: "UD MUKTI MAKMUR", bahan: "Labu Siam", banyak: "60", satuan: "Kg", status: "" },
+            { id: 4, suplayer: "UD MUKTI MAKMUR", bahan: "Jagung", banyak: "87", satuan: "Kg", status: "" },
+            { id: 5, suplayer: "UD MUKTI MAKMUR", bahan: "Tempe", banyak: "68", satuan: "Kg", status: "" },
+            { id: 6, suplayer: "UD DEA ANJANI", bahan: "Bawang Putih", banyak: "4", satuan: "Kg", status: "" },
+            { id: 7, suplayer: "UD DEA ANJANI", bahan: "Bawang Merah", banyak: "3", satuan: "Kg", status: "" },
+            { id: 8, suplayer: "UD DEA ANJANI", bahan: "Garam", banyak: "1", satuan: "Kg", status: "" },
+            { id: 9, suplayer: "UD DEA ANJANI", bahan: "Gula Pasir", banyak: "2", satuan: "Kg", status: "" },
+            { id: 10, suplayer: "UD DEA ANJANI", bahan: "MSG", banyak: "2", satuan: "Kg", status: "" },
+            { id: 11, suplayer: "UD DEA ANJANI", bahan: "Lengkuas", banyak: "2", satuan: "Kg", status: "" },
+            { id: 12, suplayer: "UD DEA ANJANI", bahan: "Cabe Hijau Besar", banyak: "7", satuan: "Kg", status: "" },
+            { id: 13, suplayer: "UD DEA ANJANI", bahan: "Cabe Merah Besar", banyak: "10", satuan: "Kg", status: "" },
+            { id: 14, suplayer: "UD DEA ANJANI", bahan: "Asam", banyak: "1", satuan: "Kg", status: "" },
+            { id: 15, suplayer: "UD DEA ANJANI", bahan: "Minyak Goreng", banyak: "37", satuan: "Liter", status: "" },
+            { id: 16, suplayer: "UD BIRRU JAYA", bahan: "Anggur Merah", banyak: "", satuan: "", status: "" }
+        ];
+
+        let items = [];
+        let suppliers = [];
+        let currentUploadedImageBase64 = null;
+        let currentUploadedImageMimeType = null;
+
+        // ==========================================
+        // 2. INISIALISASI & LOCALSTORAGE
+        // ==========================================
+        function getFormattedIndonesianDate(dateObj = new Date()) {
+            const hariList = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const bulanList = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+            const hari = hariList[dateObj.getDay()];
+            const tanggal = dateObj.getDate();
+            const bulan = bulanList[dateObj.getMonth()];
+            const tahun = dateObj.getFullYear();
+            return `${hari}, ${tanggal} ${bulan} ${tahun}`;
+        }
+
+        function initApp() {
+            lucide.createIcons();
+
+            // Load Suppliers
+            const savedSuppliers = localStorage.getItem(STORAGE_KEY_SUPPLIERS);
+            suppliers = savedSuppliers ? JSON.parse(savedSuppliers) : [...DEFAULT_SUPPLIERS];
+            renderSupplierDatalist();
+
+            // Load Metadata
+            const savedMeta = localStorage.getItem(STORAGE_KEY_META);
+            const meta = savedMeta ? JSON.parse(savedMeta) : {
+                tanggal: getFormattedIndonesianDate(),
+                jam: '16.00 WITA',
+                aslap: 'IRMA ZAMRONI',
+                kepala: 'USWATUN NISA, S.Tr.Gz'
+            };
+
+            document.getElementById('input-tanggal').value = meta.tanggal;
+            document.getElementById('input-jam').value = meta.jam;
+            document.getElementById('input-aslap').value = meta.aslap;
+            document.getElementById('input-kepala').value = meta.kepala;
+
+            // Load Custom Logo if exists
+            const savedLogo = localStorage.getItem(STORAGE_KEY_LOGO);
+            if (savedLogo) {
+                applyCustomLogo(savedLogo);
+            }
+
+            // Load Items
+            const savedItems = localStorage.getItem(STORAGE_KEY_ITEMS);
+            if (savedItems) {
+                items = JSON.parse(savedItems);
+            } else {
+                items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+            }
+
+            // Event Listeners untuk Meta Inputs
+            ['input-tanggal', 'input-jam', 'input-aslap', 'input-kepala'].forEach(id => {
+                document.getElementById(id).addEventListener('input', () => {
+                    saveMeta();
+                    syncMetaToPreview();
+                });
+            });
+
+            // Setup Upload Gambar AI & Logo Kustom
+            setupImageUpload();
+            setupCustomLogoUpload();
+
+            // Render awal
+            syncMetaToPreview();
+            renderAll();
+        }
+
+        function saveItems() {
+            localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
+        }
+
+        function saveMeta() {
+            const meta = {
+                tanggal: document.getElementById('input-tanggal').value,
+                jam: document.getElementById('input-jam').value,
+                aslap: document.getElementById('input-aslap').value,
+                kepala: document.getElementById('input-kepala').value
+            };
+            localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+        }
+
+        function saveSuppliers() {
+            localStorage.setItem(STORAGE_KEY_SUPPLIERS, JSON.stringify(suppliers));
+            renderSupplierDatalist();
+        }
+
+        function setTodayDate() {
+            const todayStr = getFormattedIndonesianDate(new Date());
+            document.getElementById('input-tanggal').value = todayStr;
+            saveMeta();
+            syncMetaToPreview();
+            showToast('Tanggal diatur ke hari ini: ' + todayStr, 'info');
+        }
+
+        // ==========================================
+        // 3. INTEGRASI AI VISION (GEMINI API)
+        // ==========================================
+        function setupImageUpload() {
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('image-upload-input');
+
+            dropZone.addEventListener('click', (e) => {
+                if (e.target.closest('button') || e.target.closest('select')) return;
+                fileInput.click();
+            });
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-blue-600', 'bg-blue-100/70');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-blue-600', 'bg-blue-100/70');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-600', 'bg-blue-100/70');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleImageFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleImageFile(e.target.files[0]);
+                }
+            });
+        }
+
+        function triggerFileSelect(event) {
+            if (event) event.stopPropagation();
+            document.getElementById('image-upload-input').click();
+        }
+
+        function handleImageFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('Harap pilih file gambar (JPG, PNG, WEBP).', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = e.target.result;
+                const previewImg = document.getElementById('uploaded-image-preview');
+                previewImg.src = dataUrl;
+
+                document.getElementById('upload-placeholder').classList.add('hidden');
+                document.getElementById('image-preview-wrapper').classList.remove('hidden');
+
+                // Ekstrak base64 dan mimeType
+                const parts = dataUrl.split(',');
+                currentUploadedImageMimeType = parts[0].match(/:(.*?);/)[1];
+                currentUploadedImageBase64 = parts[1];
+
+                // Jalankan ekstraksi AI otomatis
+                await extractIngredientsFromImage(currentUploadedImageBase64, currentUploadedImageMimeType);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function processCurrentImageWithAI(event) {
+            if (event) event.stopPropagation();
+            if (!currentUploadedImageBase64) {
+                showToast('Silakan unggah gambar terlebih dahulu.', 'error');
+                return;
+            }
+            await extractIngredientsFromImage(currentUploadedImageBase64, currentUploadedImageMimeType);
+        }
+
+        async function extractIngredientsFromImage(base64Data, mimeType) {
+            const overlay = document.getElementById('ai-scanning-overlay');
+            const rescanBtn = document.getElementById('rescan-btn');
+            overlay.classList.remove('hidden');
+            rescanBtn.disabled = true;
+
+            const apiKey = ""; // Runtime menyediakan kunci API secara otomatis
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+            const supplierListText = suppliers.join(', ');
+            const promptText = `Anda adalah asisten administrasi logistik dapur SPPG Sukaraja 1 pada program Makan Bergizi Gratis (MBG) Badan Gizi Nasional.
+Tugas Anda: Baca dan ekstrak seluruh daftar bahan baku dari gambar nota, tabel, surat jalan, atau catatan tangan ini dengan sangat teliti.
+
+Daftar nama suplayer resmi yang terdaftar di SPPG Sukaraja 1:
+[${supplierListText}]
+
+Aturan ekstraksi:
+1. "nama_suplayer": Jika di gambar tertera nama suplayer/toko/UD, cocokkan dengan nama yang paling mirip dari daftar suplayer resmi di atas. Jika tidak tertulis nama suplayer sama sekali di gambar, isi dengan string kosong "".
+2. "jenis_bahan": Nama bahan makanan/bumbu/barang yang tertulis (rapikan kapitalisasi huruf depannya, misal: "Beras Premium Bersih", "Bawang Putih", "Telur", "Minyak Goreng").
+3. "banyak": Angka jumlah/kuantitas bahan (contoh: "174", "71", "2.5"). Jika tidak ada angka jumlah, isi "".
+4. "satuan": Satuan ukuran bahan seperti "Kg", "Liter", "Terai", "Ikat", "Pcs", "Karung", "Bungkus", "Dus", dll. Rapikan penulisannya (misal kg -> Kg, liter -> Liter, terai/tray -> Terai). Jika kosong, isi "".
+5. "status": Isi "" (kosong) kecuali di gambar secara eksplisit ada tanda centang pada kolom Sesuai ("Sesuai") atau Tidak ("Tidak").
+
+Ekstrak semua baris bahan yang terbaca secara berurutan.`;
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: promptText },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType,
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                "nama_suplayer": { "type": "STRING" },
+                                "jenis_bahan": { "type": "STRING" },
+                                "banyak": { "type": "STRING" },
+                                "satuan": { "type": "STRING" },
+                                "status": { "type": "STRING" }
+                            },
+                            required: ["nama_suplayer", "jenis_bahan", "banyak", "satuan", "status"]
+                        }
+                    }
+                }
+            };
+
+            // Implementasi exponential backoff untuk keandalan API
+            const maxRetries = 4;
+            let delay = 1000;
+            let success = false;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (jsonText) {
+                        const extractedList = JSON.parse(jsonText);
+                        if (Array.isArray(extractedList) && extractedList.length > 0) {
+                            const mode = document.getElementById('scan-mode-select').value;
+                            const mappedItems = extractedList.map((row, idx) => ({
+                                id: Date.now() + idx,
+                                suplayer: (row.nama_suplayer || '').trim(),
+                                bahan: (row.jenis_bahan || '').trim(),
+                                banyak: (row.banyak || '').toString().trim(),
+                                satuan: (row.satuan || '').trim(),
+                                status: ['Sesuai', 'Tidak'].includes(row.status) ? row.status : ''
+                            }));
+
+                            if (mode === 'replace') {
+                                items = mappedItems;
+                            } else {
+                                items = [...items, ...mappedItems];
+                            }
+
+                            saveItems();
+                            renderAll();
+                            showToast(`Berhasil membaca ${mappedItems.length} item bahan dari gambar!`, 'success');
+                        } else {
+                            showToast('AI tidak menemukan daftar bahan pada gambar tersebut. Coba foto yang lebih jelas.', 'warning');
+                        }
+                        success = true;
+                        break;
+                    } else {
+                        throw new Error('Struktur respons AI kosong');
+                    }
+                } catch (err) {
+                    if (attempt < maxRetries) {
+                        await new Promise(res => setTimeout(res, delay));
+                        delay *= 2;
+                    } else {
+                        showToast('Gagal memindai gambar dengan AI. Pastikan koneksi internet stabil dan coba lagi.', 'error');
+                    }
+                }
+            }
+
+            overlay.classList.add('hidden');
+            rescanBtn.disabled = false;
+        }
+
+        // ==========================================
+        // 4. MANAJEMEN DATA & RENDER TABEL
+        // ==========================================
+        function renderAll() {
+            renderEditorTable();
+            renderPreviewDocument();
+            document.getElementById('item-count-badge').textContent = items.length;
+            lucide.createIcons();
+        }
+
+        function syncMetaToPreview() {
+            const tanggal = document.getElementById('input-tanggal').value || '........................................';
+            const jam = document.getElementById('input-jam').value || '....................';
+            const aslap = document.getElementById('input-aslap').value || '........................';
+            const kepala = document.getElementById('input-kepala').value || '........................';
+
+            document.getElementById('doc-tanggal').textContent = tanggal;
+            document.getElementById('doc-jam').textContent = jam;
+            document.getElementById('doc-aslap').textContent = aslap;
+            document.getElementById('doc-kepala').textContent = kepala;
+        }
+
+        function renderEditorTable() {
+            const tbody = document.getElementById('editor-table-body');
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-10 px-4 text-center text-slate-400">
+                            <div class="flex flex-col items-center gap-2">
+                                <i data-lucide="inbox" class="w-8 h-8 text-slate-300"></i>
+                                <p class="text-sm font-medium text-slate-500">Belum ada data bahan baku.</p>
+                                <p class="text-xs">Unggah foto nota di atas untuk scan otomatis atau klik "Tambah Baris Bahan".</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = items.map((item, index) => `
+                <tr class="hover:bg-blue-50/40 transition group">
+                    <td class="py-2 px-2 text-center font-bold text-slate-500 text-xs">${index + 1}</td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="text" list="suppliers-datalist" value="${escapeHtml(item.suplayer)}"
+                            onchange="updateItemField(${index}, 'suplayer', this.value)"
+                            placeholder="Pilih / ketik suplayer..."
+                            class="w-full px-2.5 py-1.5 text-xs font-semibold uppercase border border-slate-200 focus:border-blue-700 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-700">
+                    </td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="text" value="${escapeHtml(item.bahan)}"
+                            oninput="updateItemField(${index}, 'bahan', this.value)"
+                            placeholder="Nama jenis bahan..."
+                            class="w-full px-2.5 py-1.5 text-xs font-medium border border-slate-200 focus:border-blue-700 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-700">
+                    </td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="text" value="${escapeHtml(item.banyak)}"
+                            oninput="updateItemField(${index}, 'banyak', this.value)"
+                            placeholder="0"
+                            class="w-full px-2 py-1.5 text-xs font-bold text-center border border-slate-200 focus:border-blue-700 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-700">
+                    </td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="text" list="units-datalist" value="${escapeHtml(item.satuan)}"
+                            oninput="updateItemField(${index}, 'satuan', this.value)"
+                            placeholder="Kg/Liter..."
+                            class="w-full px-2 py-1.5 text-xs font-medium border border-slate-200 focus:border-blue-700 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-700">
+                    </td>
+                    <td class="py-1.5 px-1.5 text-center">
+                        <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                            <button type="button" onclick="toggleItemStatus(${index}, 'Sesuai')"
+                                class="px-2 py-1 text-[11px] font-bold transition ${item.status === 'Sesuai' ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:bg-slate-200'}"
+                                title="Tandai Sesuai">
+                                ✓
+                            </button>
+                            <button type="button" onclick="toggleItemStatus(${index}, 'Tidak')"
+                                class="px-2 py-1 text-[11px] font-bold border-l border-slate-200 transition ${item.status === 'Tidak' ? 'bg-red-600 text-white' : 'text-slate-500 hover:bg-slate-200'}"
+                                title="Tandai Tidak Sesuai">
+                                ✕
+                            </button>
+                        </div>
+                    </td>
+                    <td class="py-1.5 px-1.5 text-center">
+                        <div class="flex items-center justify-center gap-0.5">
+                            <button type="button" onclick="moveRow(${index}, -1)" ${index === 0 ? 'disabled' : ''}
+                                class="p-1 text-slate-400 hover:text-blue-800 disabled:opacity-25 rounded" title="Geser Atas">
+                                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="moveRow(${index}, 1)" ${index === items.length - 1 ? 'disabled' : ''}
+                                class="p-1 text-slate-400 hover:text-blue-800 disabled:opacity-25 rounded" title="Geser Bawah">
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="deleteRow(${index})"
+                                class="p-1 text-slate-400 hover:text-red-600 rounded" title="Hapus Baris">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPreviewDocument() {
+            const docBody = document.getElementById('doc-table-body');
+            if (items.length === 0) {
+                // Tampilkan 10 baris kosong rapi agar formulir kosong tetap bisa dicetak manual
+                let emptyRowsHtml = '';
+                for (let i = 1; i <= 10; i++) {
+                    emptyRowsHtml += `
+                        <tr>
+                            <td style="text-align: center; height: 26px;">${i}</td>
+                            <td></td>
+                            <td></td>
+                            <td style="text-align: center;"></td>
+                            <td style="text-align: center;"></td>
+                            <td style="text-align: center;"></td>
+                            <td style="text-align: center;"></td>
+                        </tr>
+                    `;
+                }
+                docBody.innerHTML = emptyRowsHtml;
+                return;
+            }
+
+            docBody.innerHTML = items.map((item, idx) => {
+                const sesuaiMark = item.status === 'Sesuai' ? '<span style="font-size: 14px; font-weight: 800;">✓</span>' : '';
+                const tidakMark = item.status === 'Tidak' ? '<span style="font-size: 14px; font-weight: 800;">✓</span>' : '';
+                const satuanDisplay = item.satuan
+                    ? escapeHtml(item.satuan)
+                    : (item.banyak === '' ? '<span style="color: #9ca3af;">Satuan...</span>' : '');
+
+                return `
+                    <tr>
+                        <td style="text-align: center; font-weight: 500;">${idx + 1}</td>
+                        <td style="font-weight: 500; text-transform: uppercase;">${escapeHtml(item.suplayer)}</td>
+                        <td style="font-weight: 500;">${escapeHtml(item.bahan)}</td>
+                        <td style="text-align: center; font-weight: 500;">${escapeHtml(item.banyak)}</td>
+                        <td style="text-align: center; font-weight: 500;">${satuanDisplay}</td>
+                        <td style="text-align: center;">${sesuaiMark}</td>
+                        <td style="text-align: center;">${tidakMark}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateItemField(index, field, value) {
+            if (items[index]) {
+                items[index][field] = value;
+                saveItems();
+                renderPreviewDocument();
+            }
+        }
+
+        function toggleItemStatus(index, targetStatus) {
+            if (!items[index]) return;
+            items[index].status = (items[index].status === targetStatus) ? '' : targetStatus;
+            saveItems();
+            renderAll();
+        }
+
+        function setAllStatus(statusVal) {
+            items = items.map(item => ({ ...item, status: statusVal }));
+            saveItems();
+            renderAll();
+            showToast(statusVal ? `Semua item ditandai "${statusVal}".` : 'Tanda centang dikosongkan.', 'info');
+        }
+
+        function addEmptyRow() {
+            const lastSupplier = items.length > 0 ? items[items.length - 1].suplayer : '';
+            items.push({
+                id: Date.now(),
+                suplayer: lastSupplier,
+                bahan: '',
+                banyak: '',
+                satuan: 'Kg',
+                status: ''
+            });
+            saveItems();
+            renderAll();
+        }
+
+        function deleteRow(index) {
+            items.splice(index, 1);
+            saveItems();
+            renderAll();
+        }
+
+        function moveRow(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= items.length) return;
+            const temp = items[index];
+            items[index] = items[targetIndex];
+            items[targetIndex] = temp;
+            saveItems();
+            renderAll();
+        }
+
+        function loadSampleData() {
+            showConfirmModal(
+                'Muat Contoh Data Formulir?',
+                'Data tabel saat ini akan diganti dengan contoh data standar SPPG Sukaraja 1.',
+                () => {
+                    items = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+                    saveItems();
+                    renderAll();
+                    showToast('Contoh data berhasil dimuat.', 'success');
+                }
+            );
+        }
+
+        function clearAllRows() {
+            showConfirmModal(
+                'Hapus Semua Data Bahan?',
+                'Seluruh baris bahan pada tabel akan dikosongkan. Tindakan ini tidak dapat dibatalkan.',
+                () => {
+                    items = [];
+                    saveItems();
+                    renderAll();
+                    showToast('Seluruh baris bahan telah dihapus.', 'info');
+                }
+            );
+        }
+
+        // ==========================================
+        // 5. MANAJEMEN DAFTAR SUPLAYER
+        // ==========================================
+        function renderSupplierDatalist() {
+            const datalist = document.getElementById('suppliers-datalist');
+            datalist.innerHTML = suppliers.map(s => `<option value="${escapeHtml(s)}">`).join('');
+        }
+
+        function openSupplierModal() {
+            renderSupplierModalList();
+            const modal = document.getElementById('supplier-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSupplierModal() {
+            const modal = document.getElementById('supplier-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderSupplierModalList() {
+            document.getElementById('supplier-count').textContent = suppliers.length;
+            const container = document.getElementById('supplier-list-container');
+            container.innerHTML = suppliers.map((sup, idx) => `
+                <div class="flex items-center justify-between px-3.5 py-2 text-xs hover:bg-slate-50">
+                    <span class="font-semibold text-slate-800">${idx + 1}. ${escapeHtml(sup)}</span>
+                    <button type="button" onclick="removeSupplier(${idx})" class="text-slate-400 hover:text-red-600 p-1 rounded" title="Hapus Suplayer">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function addNewSupplier() {
+            const input = document.getElementById('new-supplier-input');
+            const val = input.value.trim().toUpperCase();
+            if (!val) {
+                showToast('Masukkan nama suplayer terlebih dahulu.', 'warning');
+                return;
+            }
+            if (suppliers.includes(val)) {
+                showToast('Nama suplayer tersebut sudah ada dalam daftar.', 'warning');
+                return;
+            }
+            suppliers.push(val);
+            saveSuppliers();
+            input.value = '';
+            renderSupplierModalList();
+            showToast(`Suplayer "${val}" ditambahkan.`, 'success');
+        }
+
+        function removeSupplier(index) {
+            const removed = suppliers[index];
+            suppliers.splice(index, 1);
+            saveSuppliers();
+            renderSupplierModalList();
+            showToast(`Suplayer "${removed}" dihapus.`, 'info');
+        }
+
+        // ==========================================
+        // 6. UPLOAD LOGO KUSTOM & EXPORT EXCEL/CSV
+        // ==========================================
+        function setupCustomLogoUpload() {
+            const logoInput = document.getElementById('custom-logo-input');
+            logoInput.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const dataUrl = ev.target.result;
+                    localStorage.setItem(STORAGE_KEY_LOGO, dataUrl);
+                    applyCustomLogo(dataUrl);
+                    showToast('Logo kop surat berhasil diperbarui.', 'success');
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function applyCustomLogo(dataUrl) {
+            const container = document.getElementById('doc-logo-container');
+            container.innerHTML = `<img src="${dataUrl}" alt="Logo BGN" class="w-full h-full object-contain">`;
+        }
+
+        function exportToCSV() {
+            if (items.length === 0) {
+                showToast('Tidak ada data bahan untuk diekspor.', 'warning');
+                return;
+            }
+
+            const tanggal = document.getElementById('input-tanggal').value;
+            const jam = document.getElementById('input-jam').value;
+            const aslap = document.getElementById('input-aslap').value;
+            const kepala = document.getElementById('input-kepala').value;
+
+            const rows = [
+                ['BADAN GIZI NASIONAL (BGN)'],
+                ['SATUAN PELAYANAN PEMENUHAN GIZI (SPPG)'],
+                ['SPPG LOMBOK TENGAH PRAYA TIMUR SUKARAJA 1'],
+                ['Jl. Guru Halimah No.48 Desa Sukaraja Kec. Praya Timur Kab. Lombok Tengah'],
+                [],
+                ['FORMULIR PENERIMAAN & PEMERIKSAAN BAHAN BAKU DAPUR'],
+                ['Hari / Tanggal', tanggal, '', 'Jam Penerimaan', jam],
+                [],
+                ['NO.', 'NAMA SUPLAYER', 'JENIS BAHAN', 'BANYAK', 'SATUAN', 'SESUAI', 'TIDAK']
+            ];
+
+            items.forEach((item, idx) => {
+                rows.push([
+                    idx + 1,
+                    item.suplayer,
+                    item.bahan,
+                    item.banyak,
+                    item.satuan,
+                    item.status === 'Sesuai' ? 'V' : '',
+                    item.status === 'Tidak' ? 'V' : ''
+                ]);
+            });
+
+            rows.push([]);
+            rows.push(['', 'ASLAP,', '', '', 'KEPALA SPPG,']);
+            rows.push([]);
+            rows.push(['', aslap, '', '', kepala]);
+
+            const csvContent = '\uFEFF' + rows.map(r =>
+                r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+            ).join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const safeDate = tanggal.replace(/[^a-zA-Z0-9]/g, '_');
+            link.href = url;
+            link.download = `Penerimaan_Bahan_SPPG_Sukaraja1_${safeDate}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('File Excel/CSV berhasil diunduh!', 'success');
+        }
+
+        // ==========================================
+        // 7. NAVIGASI MOBILE & UI HELPERS
+        // ==========================================
+        function switchMobileTab(tab) {
+            const editorPanel = document.getElementById('panel-editor');
+            const previewPanel = document.getElementById('panel-preview');
+            const editorBtn = document.getElementById('tab-editor-btn');
+            const previewBtn = document.getElementById('tab-preview-btn');
+
+            if (tab === 'editor') {
+                editorPanel.classList.remove('hidden');
+                previewPanel.classList.add('hidden');
+                editorBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition';
+                previewBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition';
+            } else {
+                editorPanel.classList.add('hidden');
+                previewPanel.classList.remove('hidden');
+                previewBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition';
+                editorBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-500',
+                error: 'bg-red-900 text-white border-red-500',
+                warning: 'bg-amber-900 text-white border-amber-500',
+                info: 'bg-slate-900 text-white border-blue-500'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs sm:text-sm font-medium transition-all transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
